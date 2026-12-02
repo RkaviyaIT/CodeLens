@@ -1,0 +1,66 @@
+{
+  "benchmarks": [
+    {
+      "sampleId": "legacy-orders-js",
+      "expectedCycleMembers": [
+        ["src/services/authService.js", "src/models/userModel.js"]
+      ],
+      "expectedUnusedImports": [
+        { "filePath": "src/controllers/orderController.js", "symbol": "legacyAuditLog" }
+      ],
+      "expectedOrphanFiles": [
+        "src/utils/orphanHelper.js"
+      ],
+      "expectedDeadFunctions": [
+        { "filePath": "src/services/paymentService.js", "symbol": "deprecatedRefundFallback" }
+      ],
+      "impactCase": {
+        "targetFile": "src/utils/taxCalculator.js",
+        "targetSymbol": "calculateTax",
+        "changeKind": "signature_change",
+        "expectedDirectDependents": [
+          "src/services/paymentService.js",
+          "tests/payment.test.js"
+        ],
+        "expectedTransitiveDependents": [
+          "src/controllers/orderController.js",
+          "src/services/orderService.js",
+          "src/routes/orderRoutes.js",
+          "src/server.js"
+        ],
+        "expectedTestDependents": [
+          "tests/payment.test.js"
+        ]
+      }
+    },
+    {
+      "sampleId": "legacy-billing-py",
+      "expectedCycleMembers": [
+        ["models/account_model.py", "services/ledger_service.py"]
+      ],
+      "expectedUnusedImports": [
+        { "filePath": "services/billing_service.py", "symbol": "os" }
+      ],
+      "expectedOrphanFiles": [],
+      "expectedDeadFunctions": [
+        { "filePath": "utils/discount.py", "symbol": "_old_tier_calc" }
+      ],
+      "impactCase": {
+        "targetFile": "utils/discount.py",
+        "targetSymbol": "apply_discount",
+        "changeKind": "signature_change",
+        "expectedDirectDependents": [
+          "services/billing_service.py",
+          "tests/test_billing.py"
+        ],
+        "expectedTransitiveDependents": [
+          "routes/invoice_routes.py",
+          "app.py"
+        ],
+        "expectedTestDependents": [
+          "tests/test_billing.py"
+        ]
+      }
+    }
+  ]
+}

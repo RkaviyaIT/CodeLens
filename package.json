@@ -1,0 +1,19 @@
+{
+  "name": "codelens-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CodeLens — AI-Powered Legacy Code Intelligence Platform",
+  "scripts": {
+    "dev": "concurrently -n SERVER,CLIENT -c cyan,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "start": "npm --prefix server run start",
+    "test": "npm --prefix server run test && npm --prefix client run test",
+    "eval": "npm --prefix server run eval"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "dependencies": {
+    "codelens-platform": "file:"
+  }
+}

@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeLens — Legacy Code Intelligence Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface2: #f0f3f9;
+    --border: #e2e8f0;
+    --border2: #cbd5e1;
+    --accent: #0284c7;
+    --accent2: #7c3aed;
+    --accent3: #059669;
+    --danger: #e11d48;
+    --warn: #d97706;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --text-dim: #475569;
+    --glow: 0 0 20px rgba(2,132,199,0.12);
+    --glow2: 0 0 30px rgba(124,58,237,0.15);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  /* ─── SIDEBAR ─── */
+  .sidebar {
+    position: fixed; left: 0; top: 0; bottom: 0;
+    width: 220px; background: var(--surface);
+    border-right: 1px solid var(--border);
+    box-shadow: 2px 0 12px rgba(0,0,0,0.06);
+    display: flex; flex-direction: column;
+    z-index: 100; padding: 24px 0;
+  }
+  .logo {
+    padding: 0 20px 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .logo-mark {
+    font-family: 'Space Mono', monospace;
+    font-size: 18px; font-weight: 700;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+  }
+  .logo-sub { font-size: 10px; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 20px; cursor: pointer;
+    font-size: 13px; font-weight: 600; color: var(--text-muted);
+    border-left: 3px solid transparent;
+    transition: all 0.2s; letter-spacing: 0.3px;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(2,132,199,0.05); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(2,132,199,0.08); }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-label { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; font-family: 'Space Mono', monospace; padding: 12px 20px 6px; color: var(--text-muted); }
+  .sidebar-footer {
+    margin-top: auto; padding: 16px 20px;
+    border-top: 1px solid var(--border);
+  }
+  .repo-badge {
+    background: rgba(2,132,199,0.07); border: 1px solid rgba(2,132,199,0.2);
+    border-radius: 8px; padding: 10px 12px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--accent);
+  }
+  .repo-name { font-weight: 600; }
+  .repo-meta { color: var(--text-muted); font-size: 10px; margin-top: 3px; }
+
+  /* ─── MAIN ─── */
+  .main { margin-left: 220px; min-height: 100vh; }
+  .topbar {
+    position: sticky; top: 0; z-index: 90;
+    background: rgba(244,246,251,0.92); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 32px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .topbar-title { font-size: 15px; font-weight: 700; color: var(--text); }
+  .topbar-actions { display: flex; gap: 10px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: 6px; border: none;
+    font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .btn-primary { background: var(--accent); color: #ffffff; }
+  .btn-primary:hover { box-shadow: 0 0 16px rgba(2,132,199,0.35); transform: translateY(-1px); }
+  .btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid var(--border2); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: rgba(244,63,94,0.1); color: var(--danger); border: 1px solid rgba(244,63,94,0.3); }
+
+  /* ─── CONTENT ─── */
+  .content { padding: 32px; }
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ─── UPLOAD PAGE ─── */
+  .upload-hero {
+    text-align: center; padding: 60px 20px;
+    max-width: 700px; margin: 0 auto;
+  }
+  .upload-hero h1 { font-size: 42px; font-weight: 800; line-height: 1.1; margin-bottom: 16px; }
+  .gradient-text {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .upload-hero p { font-size: 16px; color: var(--text-muted); line-height: 1.7; margin-bottom: 40px; }
+  .upload-zone {
+    border: 2px dashed var(--border2); border-radius: 16px;
+    padding: 48px 32px; cursor: pointer; transition: all 0.3s;
+    background: var(--surface); position: relative; overflow: hidden;
+  }
+  .upload-zone:hover { border-color: var(--accent); background: rgba(2,132,199,0.03); box-shadow: var(--glow); }
+  .upload-zone.dragover { border-color: var(--accent); background: rgba(2,132,199,0.06); }
+  .upload-icon { font-size: 48px; margin-bottom: 16px; display: block; }
+  .upload-zone h3 { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+  .upload-zone p { color: var(--text-muted); font-size: 14px; }
+  .or-divider {
+    display: flex; align-items: center; gap: 16px; margin: 24px 0;
+    color: var(--text-muted); font-size: 12px; font-family: 'Space Mono', monospace;
+  }
+  .or-divider::before, .or-divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+  .github-input {
+    display: flex; gap: 10px; align-items: center;
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 10px; padding: 4px 4px 4px 16px; overflow: hidden;
+  }
+  .github-input input {
+    flex: 1; background: none; border: none; outline: none;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--text);
+    padding: 8px 0;
+  }
+  .github-input input::placeholder { color: var(--text-muted); }
+  .sample-repos {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px;
+  }
+  .sample-tag {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    padding: 6px 12px; border-radius: 20px;
+    border: 1px solid var(--border2); color: var(--text-muted);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .sample-tag:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ─── ANALYSIS PROGRESS ─── */
+  .progress-container {
+    max-width: 600px; margin: 0 auto; padding: 40px 20px;
+    display: none;
+  }
+  .progress-container.visible { display: block; }
+  .progress-header { text-align: center; margin-bottom: 40px; }
+  .spinner {
+    width: 48px; height: 48px; border: 3px solid var(--border2);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.8s linear infinite; margin: 0 auto 20px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .step-list { display: flex; flex-direction: column; gap: 12px; }
+  .step-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+    font-size: 13px; transition: all 0.3s;
+  }
+  .step-item.done { border-color: rgba(16,185,129,0.3); background: rgba(16,185,129,0.05); }
+  .step-item.active { border-color: rgba(0,229,255,0.3); background: rgba(0,229,255,0.05); }
+  .step-dot {
+    width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    background: var(--border2); color: var(--text-muted);
+  }
+  .step-item.done .step-dot { background: rgba(16,185,129,0.2); color: var(--accent3); }
+  .step-item.active .step-dot { background: rgba(0,229,255,0.2); color: var(--accent); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .step-text { flex: 1; font-weight: 600; }
+  .step-time { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); }
+  .progress-bar { height: 4px; background: var(--border); border-radius: 2px; margin: 6px 0; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 2px; transition: width 0.5s ease; }
+
+  /* ─── DASHBOARD ─── */
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  .metric-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+    position: relative; overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    transition: all 0.2s;
+  }
+  .metric-card:hover { border-color: var(--border2); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+  .metric-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+  }
+  .metric-card.warn::before { background: linear-gradient(90deg, var(--warn), transparent); }
+  .metric-card.danger::before { background: linear-gradient(90deg, var(--danger), transparent); }
+  .metric-card.success::before { background: linear-gradient(90deg, var(--accent3), transparent); }
+  .metric-label { font-size: 11px; font-weight: 600; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; font-family: 'Space Mono', monospace; margin-bottom: 10px; }
+  .metric-value { font-size: 34px; font-weight: 800; color: var(--text); line-height: 1; }
+  .metric-value.accent { color: var(--accent); }
+  .metric-value.warn { color: var(--warn); }
+  .metric-value.danger { color: var(--danger); }
+  .metric-value.success { color: var(--accent3); }
+  .metric-sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+
+  .section-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 16px; letter-spacing: 1px; text-transform: uppercase; font-family: 'Space Mono', monospace; display: flex; align-items: center; gap: 8px; }
+  .section-title .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 28px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 28px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  /* ─── FILE TREE ─── */
+  .file-tree { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  .tree-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 8px; border-radius: 4px; cursor: pointer;
+    color: var(--text-dim); transition: all 0.15s;
+  }
+  .tree-item:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+  .tree-item .icon { color: var(--accent); font-size: 13px; flex-shrink: 0; }
+  .tree-item .icon.dir { color: var(--warn); }
+  .tree-item .icon.danger { color: var(--danger); }
+  .tree-badge {
+    margin-left: auto; font-size: 9px; padding: 2px 6px; border-radius: 10px;
+    background: rgba(244,63,94,0.15); color: var(--danger); font-weight: 700;
+  }
+  .tree-badge.warn { background: rgba(245,158,11,0.15); color: var(--warn); }
+  .tree-badge.ok { background: rgba(16,185,129,0.15); color: var(--accent3); }
+  .tree-indent { padding-left: 20px; }
+
+  /* ─── DEPENDENCY GRAPH ─── */
+  .graph-container { position: relative; height: 340px; background: var(--surface2); border-radius: 8px; border: 1px solid var(--border); }
+  #depGraph { width: 100%; height: 100%; }
+  .graph-legend { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); font-family: 'Space Mono', monospace; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ─── COMPLEXITY BARS ─── */
+  .module-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .module-row:last-child { border-bottom: none; }
+  .module-name { width: 140px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-dim); flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .module-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .module-fill { height: 100%; border-radius: 3px; transition: width 1s ease; }
+  .module-score { width: 36px; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; color: var(--text); flex-shrink: 0; }
+
+  /* ─── AI CHAT ─── */
+  .chat-window {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; height: 520px;
+  }
+  .chat-header {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px; background: var(--surface2);
+  }
+  .ai-avatar {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0;
+  }
+  .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-track { background: transparent; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .msg { max-width: 85%; }
+  .msg.user { align-self: flex-end; }
+  .msg.ai { align-self: flex-start; }
+  .msg-bubble {
+    padding: 12px 16px; border-radius: 12px; font-size: 13px; line-height: 1.6;
+  }
+  .msg.user .msg-bubble { background: rgba(2,132,199,0.08); border: 1px solid rgba(2,132,199,0.2); border-radius: 12px 12px 2px 12px; }
+  .msg.ai .msg-bubble { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px 12px 12px 2px; }
+  .msg-code {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    background: #f0f4f8; border: 1px solid var(--border2);
+    border-radius: 6px; padding: 10px 12px; margin-top: 8px;
+    color: var(--accent3); white-space: pre; overflow-x: auto;
+  }
+  .chat-input-row {
+    padding: 14px 16px; border-top: 1px solid var(--border);
+    display: flex; gap: 10px; align-items: center;
+  }
+  .chat-input {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 8px; padding: 10px 14px; outline: none;
+    font-family: 'Syne', sans-serif; font-size: 13px; color: var(--text);
+    transition: border-color 0.2s;
+  }
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-input::placeholder { color: var(--text-muted); }
+  .quick-questions { padding: 0 16px 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .quick-q {
+    font-size: 11px; padding: 5px 12px; border-radius: 20px;
+    border: 1px solid var(--border2); color: var(--text-muted);
+    cursor: pointer; transition: all 0.2s; font-family: 'JetBrains Mono', monospace;
+  }
+  .quick-q:hover { border-color: var(--accent); color: var(--accent); background: rgba(2,132,199,0.05); }
+
+  /* ─── DEAD CODE ─── */
+  .dead-file {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; border-radius: 8px;
+    background: var(--surface2); border: 1px solid var(--border);
+    margin-bottom: 8px; transition: all 0.2s;
+  }
+  .dead-file:hover { border-color: var(--danger); }
+  .dead-icon { font-size: 16px; flex-shrink: 0; }
+  .dead-path { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-dim); flex: 1; }
+  .dead-type {
+    font-size: 10px; padding: 3px 8px; border-radius: 4px; font-family: 'Space Mono', monospace; font-weight: 700; flex-shrink: 0;
+  }
+  .dead-type.unused { background: rgba(225,29,72,0.08); color: var(--danger); }
+  .dead-type.circular { background: rgba(217,119,6,0.08); color: var(--warn); }
+  .dead-type.import { background: rgba(124,58,237,0.08); color: #7c3aed; }
+
+  /* ─── DOCS PAGE ─── */
+  .doc-section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px; margin-bottom: 16px;
+  }
+  .doc-section h3 { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 12px; }
+  .doc-section p { font-size: 13px; color: var(--text-dim); line-height: 1.7; }
+  .doc-section pre {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    background: #f0f4f8; border: 1px solid var(--border2);
+    border-radius: 6px; padding: 14px; margin-top: 10px;
+    color: #0369a1; overflow-x: auto; white-space: pre;
+  }
+  .doc-tabs { display: flex; gap: 4px; margin-bottom: 20px; }
+  .doc-tab {
+    padding: 8px 16px; border-radius: 6px; cursor: pointer;
+    font-size: 12px; font-family: 'Space Mono', monospace; font-weight: 700;
+    color: var(--text-muted); background: var(--surface); border: 1px solid var(--border);
+    transition: all 0.2s; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .doc-tab.active { background: rgba(2,132,199,0.08); border-color: rgba(2,132,199,0.3); color: var(--accent); }
+  .doc-content { display: none; }
+  .doc-content.active { display: block; animation: fadeIn 0.2s ease; }
+
+  /* ─── MISC ─── */
+  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .tag {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    padding: 4px 10px; border-radius: 4px; font-weight: 600;
+  }
+  .tag.blue { background: rgba(2,132,199,0.08); color: var(--accent); border: 1px solid rgba(2,132,199,0.2); }
+  .tag.purple { background: rgba(124,58,237,0.08); color: #7c3aed; border: 1px solid rgba(124,58,237,0.2); }
+  .tag.green { background: rgba(5,150,105,0.08); color: var(--accent3); border: 1px solid rgba(5,150,105,0.2); }
+  .tag.red { background: rgba(225,29,72,0.08); color: var(--danger); border: 1px solid rgba(225,29,72,0.2); }
+
+  .score-ring {
+    display: flex; align-items: center; gap: 16px; padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .score-ring:last-child { border-bottom: none; }
+  .ring-svg { flex-shrink: 0; }
+  .ring-label { font-size: 13px; font-weight: 600; color: var(--text); }
+  .ring-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  circle { transition: stroke-dashoffset 1.5s ease; }
+
+  .alert-box {
+    border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;
+    display: flex; align-items: flex-start; gap: 10px; font-size: 13px;
+  }
+  .alert-box.warn { background: rgba(217,119,6,0.06); border: 1px solid rgba(217,119,6,0.25); color: var(--warn); }
+  .alert-box.danger { background: rgba(225,29,72,0.06); border: 1px solid rgba(225,29,72,0.25); color: var(--danger); }
+  .alert-box.info { background: rgba(2,132,199,0.06); border: 1px solid rgba(2,132,199,0.25); color: var(--accent); }
+  .alert-icon { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+  .alert-text { color: var(--text-dim); font-size: 12px; line-height: 1.5; }
+  .alert-text strong { color: var(--text); font-weight: 700; }
+
+  /* loading overlay */
+  #loadingOverlay {
+    position: fixed; inset: 0; background: #f4f6fb;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 999; transition: opacity 0.5s;
+  }
+  #loadingOverlay.hidden { opacity: 0; pointer-events: none; }
+  .load-title { font-size: 24px; font-weight: 800; margin-bottom: 8px; }
+  .load-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 32px; font-family: 'Space Mono', monospace; }
+  .load-bar { width: 280px; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .load-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); animation: loadAnim 2s ease forwards; }
+  @keyframes loadAnim { from { width: 0; } to { width: 100%; } }
+
+  /* Canvas for dep graph */
+  canvas { display: block; }
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div id="loadingOverlay">
+  <div style="font-size:36px;margin-bottom:16px">🔬</div>
+  <div class="load-title gradient-text">CodeLens</div>
+  <div class="load-sub">// loading intelligence engine</div>
+  <div class="load-bar"><div class="load-fill"></div></div>
+</div>
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">⬡ CodeLens</div>
+    <div class="logo-sub">Legacy Intelligence</div>
+  </div>
+  <span class="nav-label">Analysis</span>
+  <div class="nav-item active" onclick="navigate('upload')"><span class="nav-icon">⬆</span>Repository</div>
+  <div class="nav-item" onclick="navigate('dashboard')"><span class="nav-icon">◈</span>Overview</div>
+  <div class="nav-item" onclick="navigate('deps')"><span class="nav-icon">⬡</span>Dependencies</div>
+  <span class="nav-label">Intelligence</span>
+  <div class="nav-item" onclick="navigate('ai')"><span class="nav-icon">◉</span>AI Query</div>
+  <div class="nav-item" onclick="navigate('dead')"><span class="nav-icon">⊘</span>Dead Code</div>
+  <div class="nav-item" onclick="navigate('docs')"><span class="nav-icon">≡</span>Docs Generator</div>
+  <div class="sidebar-footer">
+    <div class="repo-badge" id="repoBadge" style="display:none">
+      <div class="repo-name" id="repoNameBadge">—</div>
+      <div class="repo-meta" id="repoMetaBadge">analyzing…</div>
+    </div>
+  </div>
+</nav>
+
+<!-- Main Content -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-title" id="topbarTitle">Repository Upload</div>
+    <div class="topbar-actions">
+      <button class="btn btn-ghost" onclick="navigate('dashboard')">⬡ Dashboard</button>
+      <button class="btn btn-primary" onclick="startAnalysis()">▶ Analyze Repo</button>
+    </div>
+  </div>
+  <div class="content">
+
+    <!-- ── UPLOAD PAGE ── -->
+    <div class="page active" id="page-upload">
+      <div class="upload-hero">
+        <h1>Understand Any<br><span class="gradient-text">Legacy Codebase</span></h1>
+        <p>Upload a repository or paste a GitHub URL. CodeLens parses your entire project — structure, dependencies, architecture patterns, dead code, and generates AI-powered insights instantly.</p>
+        <div class="upload-zone" id="uploadZone" onclick="simulateUpload()" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')">
+          <span class="upload-icon">📦</span>
+          <h3>Drop your ZIP project here</h3>
+          <p>Supports JavaScript, TypeScript, Python, Java, Go, PHP</p>
+          <br>
+          <div style="font-size:11px;color:var(--text-muted);font-family:'Space Mono',monospace">MAX 500MB · ZIP / TAR.GZ</div>
+        </div>
+        <div class="or-divider">or import from GitHub</div>
+        <div class="github-input">
+          <span style="color:var(--text-muted);font-size:16px">⎇</span>
+          <input type="text" id="githubUrl" placeholder="https://github.com/owner/repository" value="https://github.com/expressjs/express">
+          <button class="btn btn-primary" onclick="startAnalysis()">Import →</button>
+        </div>
+        <div class="sample-repos">
+          <span class="sample-tag" onclick="setSample('expressjs/express')">expressjs/express</span>
+          <span class="sample-tag" onclick="setSample('nestjs/nest')">nestjs/nest</span>
+          <span class="sample-tag" onclick="setSample('django/django')">django/django</span>
+          <span class="sample-tag" onclick="setSample('laravel/laravel')">laravel/laravel</span>
+          <span class="sample-tag" onclick="setSample('spring-projects/spring-boot')">spring-boot</span>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-container" id="progressContainer">
+        <div class="progress-header">
+          <div class="spinner" id="analysisSpinner"></div>
+          <h2 style="font-size:20px;font-weight:800;margin-bottom:6px">Analyzing Repository</h2>
+          <p style="color:var(--text-muted);font-size:13px;font-family:'Space Mono',monospace" id="progressLabel">Initializing…</p>
+          <div class="progress-bar" style="width:400px;max-width:100%;margin:16px auto 0">
+            <div class="progress-fill" id="progressFill" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="step-list" id="stepList">
+          <div class="step-item" id="step0"><div class="step-dot">1</div><div class="step-text">Cloning & extracting repository</div><div class="step-time">—</div></div>
+          <div class="step-item" id="step1"><div class="step-dot">2</div><div class="step-text">Detecting language & framework</div><div class="step-time">—</div></div>
+          <div class="step-item" id="step2"><div class="step-dot">3</div><div class="step-text">Parsing AST with Tree-sitter</div><div class="step-time">—</div></div>
+          <div class="step-item" id="step3"><div class="step-dot">4</div><div class="step-text">Building dependency graph</div><div class="step-time">—</div></div>
+          <div class="step-item" id="step4"><div class="step-dot">5</div><div class="step-text">Running complexity analysis</div><div class="step-time">—</div></div>
+          <div class="step-item" id="step5"><div class="step-dot">6</div><div class="step-text">Detecting dead & risky code</div><div class="step-time">—</div></div>
+          <div class="step-item" id="step6"><div class="step-dot">7</div><div class="step-text">Indexing for AI querying</div><div class="step-time">—</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── DASHBOARD ── -->
+    <div class="page" id="page-dashboard">
+      <div class="metrics-grid">
+        <div class="metric-card"><div class="metric-label">Total Files</div><div class="metric-value accent">847</div><div class="metric-sub">across 34 modules</div></div>
+        <div class="metric-card success"><div class="metric-label">Maintainability</div><div class="metric-value success">73<span style="font-size:18px">/100</span></div><div class="metric-sub">Moderate · improvable</div></div>
+        <div class="metric-card warn"><div class="metric-label">Dead Code</div><div class="metric-value warn">142</div><div class="metric-sub">files/functions unused</div></div>
+        <div class="metric-card danger"><div class="metric-label">Circular Deps</div><div class="metric-value danger">11</div><div class="metric-sub">circular dependency chains</div></div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="section-title"><span class="dot"></span>Project Structure</div>
+          <div class="file-tree">
+            <div class="tree-item"><span class="icon dir">▶</span>src/</div>
+            <div class="tree-indent">
+              <div class="tree-item"><span class="icon dir">▶</span>controllers/ <span class="tree-badge warn">HIGH COUPLING</span></div>
+              <div class="tree-indent">
+                <div class="tree-item"><span class="icon">📄</span>auth.controller.js</div>
+                <div class="tree-item"><span class="icon">📄</span>user.controller.js</div>
+                <div class="tree-item"><span class="icon danger">📄</span>payment.controller.js <span class="tree-badge">RISKY</span></div>
+              </div>
+              <div class="tree-item"><span class="icon dir">▶</span>services/</div>
+              <div class="tree-indent">
+                <div class="tree-item"><span class="icon">📄</span>auth.service.js</div>
+                <div class="tree-item"><span class="icon">📄</span>email.service.js</div>
+                <div class="tree-item"><span class="icon danger">📄</span>legacy.service.js <span class="tree-badge">DEAD</span></div>
+              </div>
+              <div class="tree-item"><span class="icon dir">▶</span>models/</div>
+              <div class="tree-item"><span class="icon dir">▶</span>middleware/</div>
+              <div class="tree-item"><span class="icon dir">▶</span>utils/ <span class="tree-badge warn">12 UNUSED</span></div>
+            </div>
+            <div class="tree-item"><span class="icon dir">▶</span>tests/</div>
+            <div class="tree-item"><span class="icon dir">▶</span>config/</div>
+            <div class="tree-item"><span class="icon ok">📄</span>package.json <span class="tree-badge ok">HEALTHY</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-title"><span class="dot"></span>Quality Scores</div>
+          <div class="score-ring">
+            <svg class="ring-svg" width="52" height="52" viewBox="0 0 52 52">
+              <circle cx="26" cy="26" r="22" fill="none" stroke="var(--border)" stroke-width="4"/>
+              <circle cx="26" cy="26" r="22" fill="none" stroke="var(--accent3)" stroke-width="4" stroke-dasharray="138.2" stroke-dashoffset="37.3" stroke-linecap="round" transform="rotate(-90 26 26)"/>
+              <text x="26" y="31" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent3)" font-family="Space Mono">73</text>
+            </svg>
+            <div><div class="ring-label">Maintainability Index</div><div class="ring-sub">Based on complexity, size, and structure patterns</div></div>
+          </div>
+          <div class="score-ring">
+            <svg class="ring-svg" width="52" height="52" viewBox="0 0 52 52">
+              <circle cx="26" cy="26" r="22" fill="none" stroke="var(--border)" stroke-width="4"/>
+              <circle cx="26" cy="26" r="22" fill="none" stroke="var(--warn)" stroke-width="4" stroke-dasharray="138.2" stroke-dashoffset="83" stroke-linecap="round" transform="rotate(-90 26 26)"/>
+              <text x="26" y="31" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn)" font-family="Space Mono">40</text>
+            </svg>
+            <div><div class="ring-label">Coupling Score</div><div class="ring-sub">High inter-module coupling detected in controllers</div></div>
+          </div>
+          <div class="score-ring">
+            <svg class="ring-svg" width="52" height="52" viewBox="0 0 52 52">
+              <circle cx="26" cy="26" r="22" fill="none" stroke="var(--border)" stroke-width="4"/>
+              <circle cx="26" cy="26" r="22" fill="none" stroke="var(--danger)" stroke-width="4" stroke-dasharray="138.2" stroke-dashoffset="55" stroke-linecap="round" transform="rotate(-90 26 26)"/>
+              <text x="26" y="31" text-anchor="middle" font-size="13" font-weight="700" fill="var(--danger)" font-family="Space Mono">60</text>
+            </svg>
+            <div><div class="ring-label">Avg Cyclomatic Complexity</div><div class="ring-sub">6 modules exceed threshold of 15</div></div>
+          </div>
+          <div class="score-ring">
+            <svg class="ring-svg" width="52" height="52" viewBox="0 0 52 52">
+              <circle cx="26" cy="26" r="22" fill="none" stroke="var(--border)" stroke-width="4"/>
+              <circle cx="26" cy="26" r="22" fill="none" stroke="var(--accent)" stroke-width="4" stroke-dasharray="138.2" stroke-dashoffset="14" stroke-linecap="round" transform="rotate(-90 26 26)"/>
+              <text x="26" y="31" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)" font-family="Space Mono">90</text>
+            </svg>
+            <div><div class="ring-label">Test Coverage</div><div class="ring-sub">Strong coverage in core modules</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span class="dot"></span>Module Complexity Breakdown</div>
+        <div id="complexityBars"></div>
+      </div>
+
+      <div style="margin-top:20px">
+        <div class="alert-box danger"><span class="alert-icon">⚠</span><div><strong>payment.controller.js</strong><div class="alert-text">Cyclomatic complexity of 47 detected. This module has deeply nested conditionals and no unit tests. High risk of regression on changes.</div></div></div>
+        <div class="alert-box warn"><span class="alert-icon">⚡</span><div><strong>Circular dependency chain detected</strong><div class="alert-text">auth.service → user.model → auth.service forms a circular chain that may cause initialization issues at runtime.</div></div></div>
+        <div class="alert-box info"><span class="alert-icon">ℹ</span><div><strong>Architecture pattern identified: MVC + Service Layer</strong><div class="alert-text">This project follows a layered architecture with controllers, services, and models clearly separated. Some controllers bypass the service layer directly.</div></div></div>
+      </div>
+    </div>
+
+    <!-- ── DEPS PAGE ── -->
+    <div class="page" id="page-deps">
+      <div class="two-col" style="margin-bottom:20px">
+        <div class="card">
+          <div class="section-title"><span class="dot"></span>Dependency Graph</div>
+          <div class="graph-container">
+            <canvas id="depGraph"></canvas>
+          </div>
+          <div class="graph-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:#0284c7"></div>Core Module</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#d97706"></div>High Coupling</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#e11d48"></div>Circular Dep</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#94a3b8"></div>Utility</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-title"><span class="dot"></span>Circular Dependencies Found</div>
+          <div style="margin-bottom:16px">
+            <div class="dead-file"><span class="dead-icon">🔴</span><span class="dead-path">auth.service → user.model → auth.service</span><span class="dead-type circular">CIRCULAR</span></div>
+            <div class="dead-file"><span class="dead-icon">🔴</span><span class="dead-path">payment.ctrl → order.service → payment.ctrl</span><span class="dead-type circular">CIRCULAR</span></div>
+            <div class="dead-file"><span class="dead-icon">🟡</span><span class="dead-path">config → db → config</span><span class="dead-type circular">CIRCULAR</span></div>
+          </div>
+          <div class="section-title" style="margin-top:20px"><span class="dot" style="background:var(--warn)"></span>High-Coupling Modules</div>
+          <div id="couplingList"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-title"><span class="dot"></span>Import Relationship Map</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:12px;line-height:2;color:var(--text-dim)">
+          <div><span style="color:#0284c7">app.js</span> → <span style="color:#059669">routes/</span> → <span style="color:#d97706">controllers/</span> → <span style="color:#059669">services/</span> → <span style="color:var(--text-muted)">models/ · utils/ · config/</span></div>
+          <div style="margin-top:4px"><span style="color:#d97706">controllers/</span> direct imports: <span style="color:#e11d48">23 unique modules</span> — refactoring recommended</div>
+          <div style="margin-top:4px"><span style="color:#059669">services/</span> direct imports: <span style="color:#0284c7">8 unique modules</span> — well-structured</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── AI QUERY ── -->
+    <div class="page" id="page-ai">
+      <div class="two-col" style="align-items:start">
+        <div>
+          <div class="chat-window">
+            <div class="chat-header">
+              <div class="ai-avatar">🤖</div>
+              <div>
+                <div style="font-size:13px;font-weight:700">CodeLens AI</div>
+                <div style="font-size:11px;color:var(--accent3);font-family:'Space Mono',monospace">● online · expressjs/express indexed</div>
+              </div>
+            </div>
+            <div class="quick-questions">
+              <span class="quick-q" onclick="askQuestion(this.textContent)">Auth flow?</span>
+              <span class="quick-q" onclick="askQuestion(this.textContent)">Tightly coupled modules?</span>
+              <span class="quick-q" onclick="askQuestion(this.textContent)">Router architecture?</span>
+              <span class="quick-q" onclick="askQuestion(this.textContent)">Risk areas?</span>
+            </div>
+            <div class="chat-messages" id="chatMessages">
+              <div class="msg ai">
+                <div class="msg-bubble">
+                  👋 I've indexed <strong>847 files</strong> across your repository. I understand the full project structure, all module dependencies, and can explain any part of the codebase in plain English.<br><br>
+                  Try asking me about authentication flows, module coupling, or architectural patterns.
+                </div>
+              </div>
+            </div>
+            <div class="chat-input-row">
+              <input class="chat-input" id="chatInput" type="text" placeholder="Ask anything about the codebase…" onkeydown="if(event.key==='Enter')sendChat()">
+              <button class="btn btn-primary" onclick="sendChat()">→</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:16px">
+            <div class="section-title"><span class="dot"></span>Indexed Context</div>
+            <div style="font-size:13px;color:var(--text-dim);line-height:1.7">
+              <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>Files indexed</span><span style="color:var(--accent);font-family:'Space Mono',monospace;font-weight:700">847</span></div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>Functions mapped</span><span style="color:var(--accent);font-family:'Space Mono',monospace;font-weight:700">3,241</span></div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>Classes indexed</span><span style="color:var(--accent);font-family:'Space Mono',monospace;font-weight:700">186</span></div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0"><span>LLM model</span><span style="color:var(--accent3);font-family:'Space Mono',monospace;font-weight:700">DeepSeek-Coder</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="section-title"><span class="dot"></span>Sample Questions</div>
+            <div style="font-size:12px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;line-height:2.2">
+              <div>→ "Explain the authentication flow"</div>
+              <div>→ "How does the payment module work?"</div>
+              <div>→ "Which module is most tightly coupled?"</div>
+              <div>→ "What does middleware/rateLimit.js do?"</div>
+              <div>→ "How are routes registered in this app?"</div>
+              <div>→ "Summarize the entire architecture"</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── DEAD CODE ── -->
+    <div class="page" id="page-dead">
+      <div class="metrics-grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="metric-card danger"><div class="metric-label">Unused Files</div><div class="metric-value danger">38</div><div class="metric-sub">safe to delete</div></div>
+        <div class="metric-card warn"><div class="metric-label">Unused Imports</div><div class="metric-value warn">74</div><div class="metric-sub">across 31 files</div></div>
+        <div class="metric-card"><div class="metric-label">Unreachable Functions</div><div class="metric-value accent">30</div><div class="metric-sub">never called</div></div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="section-title"><span class="dot" style="background:var(--danger)"></span>Unused Files</div>
+          <div id="deadFileList"></div>
+        </div>
+        <div class="card">
+          <div class="section-title"><span class="dot" style="background:var(--warn)"></span>Unused Imports</div>
+          <div id="unusedImportList"></div>
+          <div class="section-title" style="margin-top:20px"><span class="dot"></span>Unreachable Functions</div>
+          <div id="unreachableFnList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── DOCS ── -->
+    <div class="page" id="page-docs">
+      <div class="doc-tabs">
+        <div class="doc-tab active" onclick="switchDoc('readme',this)">README</div>
+        <div class="doc-tab" onclick="switchDoc('arch',this)">Architecture</div>
+        <div class="doc-tab" onclick="switchDoc('api',this)">API Reference</div>
+        <div class="doc-tab" onclick="switchDoc('onboard',this)">Onboarding</div>
+      </div>
+      <div class="doc-content active" id="doc-readme">
+        <div class="doc-section">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <h3>📄 Generated README.md</h3>
+            <button class="btn btn-ghost" onclick="copyDoc()">⬇ Export .md</button>
+          </div>
+          <p>This document was auto-generated by CodeLens by analyzing the full repository structure, entry points, and module relationships.</p>
+          <pre># expressjs/express
+
+A fast, unopinionated, minimalist web framework for Node.js.
+
+## Architecture Overview
+This project follows an MVC + Middleware pattern with:
+- **Router layer**: Handles URL pattern matching and HTTP method dispatch
+- **Middleware chain**: req/res pipeline with composable handlers  
+- **Application core**: app.js bootstraps layers and exposes public API
+
+## Getting Started
+```bash
+npm install express
+```
+
+## Project Structure
+src/
+├── application.js    # Core Express app class
+├── router/           # Routing engine (Layer, Route, Router)
+├── middleware/        # Built-in middleware (static, json, urlencoded)
+└── utils/            # Internal helpers
+
+## Key Modules
+| Module | Purpose | Complexity |
+|--------|---------|-----------|
+| router/index.js | Main routing logic | HIGH |
+| application.js | App initialization | MEDIUM |
+| middleware/json.js | Body parsing | LOW |</pre>
+        </div>
+      </div>
+      <div class="doc-content" id="doc-arch">
+        <div class="doc-section">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <h3>🏗 Architecture Diagram</h3>
+            <button class="btn btn-ghost" onclick="downloadArchPng()">⬇ Export PNG</button>
+          </div>
+          <p style="margin-bottom:18px">Auto-generated visual architecture based on static analysis of module relationships, entry points, and design patterns detected.</p>
+          <canvas id="archCanvas" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block;"></canvas>
+          <div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:16px">
+            <div style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-muted)"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#0284c7"></span>Entry / Core</div>
+            <div style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-muted)"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#7c3aed"></span>Router Engine</div>
+            <div style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-muted)"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#059669"></span>Middleware Layer</div>
+            <div style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-muted)"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#d97706"></span>Handler Layer</div>
+            <div style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-muted)"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#64748b"></span>Utility / Config</div>
+          </div>
+        </div>
+      </div>
+      <div class="doc-content" id="doc-api">
+        <div class="doc-section">
+          <h3>📡 API Reference (Auto-generated)</h3>
+          <p>Extracted from JSDoc comments, function signatures, and export patterns across the codebase.</p>
+          <pre>## app.use([path], callback)
+Mounts middleware at the specified path.
+@param {string} [path='/'] - Mount point
+@param {Function} callback - Middleware function(req, res, next)
+
+## app.get(path, ...callbacks)
+Routes HTTP GET requests to the specified path.
+@param {string|RegExp} path - Route path
+@param {Function[]} callbacks - Route handlers
+
+## Router.route(path)
+Returns a new Route instance for the given path.
+Enables chaining of HTTP methods.
+@returns {Route}
+
+## express.static(root, [options])
+Serves static files from the given root directory.
+@param {string} root - Root directory path
+@param {object} [options] - dotfiles, etag, index, etc.</pre>
+        </div>
+      </div>
+      <div class="doc-content" id="doc-onboard">
+        <div class="doc-section">
+          <h3>🚀 Onboarding Guide</h3>
+          <p>AI-generated guide for new developers joining this project. Based on project structure, patterns, and complexity hotspots.</p>
+          <pre>## Welcome to expressjs/express 👋
+
+### Where to start (in order)
+1. Read lib/application.js — this is the heart of Express
+2. Understand lib/router/index.js — routing is the core concern
+3. Trace a request: app.use() → Router.handle() → Layer.match()
+4. Read test/app.js for usage patterns
+
+### Key concepts to understand first
+- Middleware: functions that receive (req, res, next)
+- Router: manages route matching via a linked list of Layers
+- Layer: wraps a single middleware/route + its path regexp
+
+### ⚠️ Complexity hotspots to be careful with
+- router/index.js line ~180: dispatch logic is complex
+- application.js: prototype merging with proto.js (unconventional)
+
+### Architecture decision to know
+Express intentionally has NO dependency injection — all state
+flows through req/res objects. Don't fight this pattern.</pre>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ─── Navigation ───
+const pages = {
+  upload: 'Repository Upload',
+  dashboard: 'Overview Dashboard',
+  deps: 'Dependency Graph',
+  ai: 'AI Code Query',
+  dead: 'Dead Code Detection',
+  docs: 'Documentation Generator'
+};
+
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.textContent.toLowerCase().includes(Object.keys(pages).find(k => k===page)||'')) n.classList.add('active');
+  });
+  // match nav item by index
+  const navItems = document.querySelectorAll('.nav-item');
+  const pageKeys = Object.keys(pages);
+  const idx = pageKeys.indexOf(page);
+  if (idx >= 0) { navItems.forEach(n=>n.classList.remove('active')); navItems[idx]?.classList.add('active'); }
+  document.getElementById('topbarTitle').textContent = pages[page] || page;
+  if (page === 'deps') setTimeout(drawDepGraph, 100);
+  if (page === 'dashboard') renderComplexityBars();
+  if (page === 'dead') renderDeadCode();
+  if (page === 'deps') renderCoupling();
+}
+
+// ─── Sample repo ───
+function setSample(repo) {
+  document.getElementById('githubUrl').value = 'https://github.com/' + repo;
+}
+
+// ─── Analysis ───
+function startAnalysis() {
+  const progress = document.getElementById('progressContainer');
+  progress.classList.add('visible');
+  document.querySelector('.upload-zone').style.display = 'none';
+  document.querySelector('.or-divider').style.display = 'none';
+  document.querySelector('.github-input').style.display = 'none';
+  document.querySelector('.sample-repos').style.display = 'none';
+  document.querySelector('.upload-hero h1').style.display = 'none';
+  document.querySelector('.upload-hero > p').style.display = 'none';
+
+  const steps = [
+    { delay: 400, label: 'Cloning repository…', time: '0.4s' },
+    { delay: 900, label: 'Detecting Node.js + Express framework…', time: '0.5s' },
+    { delay: 1600, label: 'Parsing 847 files with Tree-sitter…', time: '0.7s' },
+    { delay: 2500, label: 'Building dependency graph (11 circular)…', time: '0.9s' },
+    { delay: 3300, label: 'Scoring complexity per module…', time: '0.8s' },
+    { delay: 4100, label: 'Found 38 dead files, 74 unused imports…', time: '0.8s' },
+    { delay: 5000, label: 'Indexing for AI with DeepSeek-Coder…', time: '0.9s' }
+  ];
+
+  steps.forEach((s, i) => {
+    setTimeout(() => {
+      document.getElementById('step' + i).classList.add('active');
+      document.getElementById('step' + i).querySelector('.step-dot').textContent = '●';
+      document.getElementById('progressLabel').textContent = s.label;
+      document.getElementById('progressFill').style.width = ((i + 1) / steps.length * 100) + '%';
+    }, s.delay);
+    setTimeout(() => {
+      document.getElementById('step' + i).classList.remove('active');
+      document.getElementById('step' + i).classList.add('done');
+      document.getElementById('step' + i).querySelector('.step-dot').textContent = '✓';
+      document.getElementById('step' + i).querySelector('.step-time').textContent = s.time;
+    }, s.delay + 600);
+  });
+
+  setTimeout(() => {
+    document.getElementById('analysisSpinner').style.display = 'none';
+    document.getElementById('progressLabel').textContent = '✅ Analysis complete!';
+    document.getElementById('repoBadge').style.display = 'block';
+    const url = document.getElementById('githubUrl').value;
+    const repoName = url.split('/').slice(-2).join('/');
+    document.getElementById('repoNameBadge').textContent = repoName || 'project.zip';
+    document.getElementById('repoMetaBadge').textContent = '847 files · Node.js · Express';
+    setTimeout(() => navigate('dashboard'), 800);
+  }, 5700);
+}
+
+function simulateUpload() { startAnalysis(); }
+
+// ─── Complexity bars ───
+const modules = [
+  { name: 'payment.controller', score: 47, color: 'var(--danger)' },
+  { name: 'router/index.js', score: 38, color: 'var(--danger)' },
+  { name: 'auth.service', score: 29, color: 'var(--warn)' },
+  { name: 'user.controller', score: 24, color: 'var(--warn)' },
+  { name: 'order.service', score: 18, color: 'var(--warn)' },
+  { name: 'middleware/auth', score: 12, color: 'var(--accent3)' },
+  { name: 'application.js', score: 10, color: 'var(--accent3)' },
+  { name: 'email.service', score: 7, color: 'var(--accent)' },
+];
+
+function renderComplexityBars() {
+  const el = document.getElementById('complexityBars');
+  if (el.innerHTML) return;
+  el.innerHTML = modules.map(m => `
+    <div class="module-row">
+      <div class="module-name">${m.name}</div>
+      <div class="module-bar"><div class="module-fill" style="width:0%;background:${m.color}" data-w="${m.score/50*100}%"></div></div>
+      <div class="module-score" style="color:${m.color}">${m.score}</div>
+    </div>`).join('');
+  setTimeout(() => {
+    el.querySelectorAll('.module-fill').forEach(b => b.style.width = b.dataset.w);
+  }, 50);
+}
+
+// ─── Dep graph canvas ───
+function drawDepGraph() {
+  const canvas = document.getElementById('depGraph');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const nodes = [
+    { id: 'app', label: 'app.js', x: W*0.5, y: H*0.15, color: '#0284c7', r: 22 },
+    { id: 'router', label: 'router/', x: W*0.3, y: H*0.38, color: '#d97706', r: 20 },
+    { id: 'auth', label: 'auth.svc', x: W*0.55, y: H*0.38, color: '#e11d48', r: 18 },
+    { id: 'user', label: 'user.ctrl', x: W*0.75, y: H*0.38, color: '#d97706', r: 18 },
+    { id: 'models', label: 'models/', x: W*0.6, y: H*0.62, color: '#059669', r: 16 },
+    { id: 'utils', label: 'utils/', x: W*0.2, y: H*0.62, color: '#94a3b8', r: 14 },
+    { id: 'config', label: 'config', x: W*0.82, y: H*0.62, color: '#94a3b8', r: 14 },
+    { id: 'middleware', label: 'middleware', x: W*0.4, y: H*0.62, color: '#059669', r: 16 },
+  ];
+  const edges = [
+    { from: 'app', to: 'router' }, { from: 'app', to: 'auth' }, { from: 'app', to: 'user' },
+    { from: 'router', to: 'utils' }, { from: 'router', to: 'middleware' },
+    { from: 'auth', to: 'models', circular: true }, { from: 'models', to: 'auth', circular: true },
+    { from: 'user', to: 'config' }, { from: 'auth', to: 'config' },
+    { from: 'middleware', to: 'utils' },
+  ];
+
+  // Draw edges
+  edges.forEach(e => {
+    const from = nodes.find(n => n.id === e.from);
+    const to = nodes.find(n => n.id === e.to);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.strokeStyle = e.circular ? 'rgba(225,29,72,0.7)' : 'rgba(148,163,184,0.5)';
+    ctx.lineWidth = e.circular ? 2 : 1;
+    if (e.circular) ctx.setLineDash([4, 3]); else ctx.setLineDash([]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Draw nodes
+  nodes.forEach(n => {
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+    ctx.fillStyle = n.color + '18';
+    ctx.fill();
+    ctx.strokeStyle = n.color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = n.color;
+    ctx.font = `600 11px 'JetBrains Mono'`;
+    ctx.textAlign = 'center';
+    ctx.fillText(n.label, n.x, n.y + n.r + 14);
+  });
+}
+
+// ─── Coupling list ───
+function renderCoupling() {
+  const el = document.getElementById('couplingList');
+  if (el && !el.innerHTML) {
+    const items = [
+      { name: 'controllers/', deps: 23, color: 'var(--danger)' },
+      { name: 'auth.service.js', deps: 14, color: 'var(--warn)' },
+      { name: 'app.js', deps: 11, color: 'var(--warn)' },
+      { name: 'router/index.js', deps: 8, color: 'var(--accent)' },
+    ];
+    el.innerHTML = items.map(i => `
+      <div class="module-row">
+        <div class="module-name">${i.name}</div>
+        <div class="module-bar"><div class="module-fill" style="width:${i.deps/25*100}%;background:${i.color}"></div></div>
+        <div class="module-score" style="color:${i.color}">${i.deps}</div>
+      </div>`).join('');
+  }
+}
+
+// ─── Dead code ───
+function renderDeadCode() {
+  const dead = document.getElementById('deadFileList');
+  if (dead && !dead.innerHTML) {
+    const files = [
+      'src/utils/legacyFormat.js', 'src/helpers/oldAuth.js', 'src/services/smsGateway.js',
+      'src/controllers/v1/deprecated.js', 'lib/xmlParser.js', 'src/utils/csvExport.js'
+    ];
+    dead.innerHTML = files.map(f => `
+      <div class="dead-file"><span class="dead-icon">🗑</span><span class="dead-path">${f}</span><span class="dead-type unused">UNUSED</span></div>`).join('');
+  }
+  const imports = document.getElementById('unusedImportList');
+  if (imports && !imports.innerHTML) {
+    const items = [
+      ['auth.controller.js', 'lodash', 'import'], ['user.service.js', 'moment', 'import'],
+      ['order.model.js', 'chalk', 'import'], ['routes/api.js', 'path', 'import'],
+    ];
+    imports.innerHTML = items.map(([file, dep, type]) => `
+      <div class="dead-file"><span class="dead-icon">📦</span><span class="dead-path">${file} → <b>${dep}</b></span><span class="dead-type import">IMPORT</span></div>`).join('');
+  }
+  const fns = document.getElementById('unreachableFnList');
+  if (fns && !fns.innerHTML) {
+    const fnItems = ['formatLegacyDate()', 'migrateOldUsers()', 'sendSmsAlert()', 'validateXmlPayload()'];
+    fns.innerHTML = fnItems.map(f => `
+      <div class="dead-file"><span class="dead-icon">⚡</span><span class="dead-path">${f}</span><span class="dead-type circular">UNREACHABLE</span></div>`).join('');
+  }
+}
+
+// ─── Chat ───
+const aiReplies = {
+  'auth flow': `The **authentication flow** follows this path:\n\n1. \`POST /auth/login\` hits \`auth.controller.js\`\n2. Calls \`auth.service.validateCredentials()\`\n3. Queries \`user.model.findByEmail()\`\n4. On success: \`jwt.sign()\` creates a token\n5. Token stored in \`req.session\` + returned as JSON\n\nNote: \`auth.service\` and \`user.model\` have a circular dependency — this could cause initialization race conditions.`,
+  'tightly coupled': `The most **tightly coupled module** is \`controllers/\` with **23 direct imports**. This layer:\n- Calls \`services/\`, \`models/\`, \`utils/\`, and \`config/\` directly\n- Bypasses the service layer in 7 routes\n- Recommended: route all data access through service layer only.`,
+  'router architecture': `The router uses a **Layer-based pipeline**:\n\`\`\`\nRouter.handle(req, res)\n  → for each Layer in stack:\n       if layer.match(req.path):\n           layer.handle(req, res, next)\n\`\`\`\nLayers wrap both middleware and route handlers. Matching is done via compiled RegExp from path strings.`,
+  'risk areas': `Top **3 risk areas** detected:\n\n🔴 \`payment.controller.js\` — complexity 47, no tests\n🟡 \`auth.service ↔ user.model\` — circular dependency\n🟡 \`router/index.js\` — complexity 38, deeply nested dispatch`,
+  default: `Based on analysis of all 847 files, I found relevant information in **3 modules**. The query relates to the core \`router/\` and \`services/\` layer. Would you like me to trace a specific function path or explain a particular module in detail?`
+};
+
+function askQuestion(q) {
+  document.getElementById('chatInput').value = q;
+  sendChat();
+}
+
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+  const msgs = document.getElementById('chatMessages');
+
+  // User message
+  msgs.innerHTML += `<div class="msg user"><div class="msg-bubble">${q}</div></div>`;
+
+  // Typing indicator
+  msgs.innerHTML += `<div class="msg ai" id="typing"><div class="msg-bubble" style="color:var(--text-muted)">⬡ analyzing codebase…</div></div>`;
+  msgs.scrollTop = msgs.scrollHeight;
+
+  setTimeout(() => {
+    document.getElementById('typing')?.remove();
+    const lower = q.toLowerCase();
+    let reply = aiReplies.default;
+    for (const [key, val] of Object.entries(aiReplies)) {
+      if (lower.includes(key)) { reply = val; break; }
+    }
+    const parts = reply.split('```');
+    let html = '';
+    parts.forEach((p, i) => {
+      if (i % 2 === 0) html += p.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+      else html += `<div class="msg-code">${p.trim()}</div>`;
+    });
+    msgs.innerHTML += `<div class="msg ai"><div class="msg-bubble">${html}</div></div>`;
+    msgs.scrollTop = msgs.scrollHeight;
+  }, 1200);
+}
+
+// ─── Architecture Diagram Canvas ───
+function drawArchDiagram() {
+  const canvas = document.getElementById('archCanvas');
+  if (!canvas) return;
+  const DPR = window.devicePixelRatio || 1;
+  const W = canvas.parentElement.clientWidth - 42; // card padding
+  const H = 520;
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(DPR, DPR);
+
+  // Background
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, W, H);
+
+  // subtle grid
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+  const cx = W / 2;
+
+  // ── helper functions ──
+  function roundRect(x, y, w, h, r, fill, stroke, strokeW) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = strokeW || 2; ctx.stroke(); }
+  }
+
+  function label(text, x, y, size, color, weight) {
+    ctx.fillStyle = color || '#0f172a';
+    ctx.font = `${weight||'600'} ${size||13}px 'Syne', sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+  }
+
+  function sublabel(text, x, y, color) {
+    ctx.fillStyle = color || '#64748b';
+    ctx.font = '400 11px JetBrains Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+  }
+
+  function arrow(x1, y1, x2, y2, color) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.strokeStyle = color || '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([]);
+    ctx.stroke();
+    // arrowhead
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const size = 8;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - size * Math.cos(angle - 0.4), y2 - size * Math.sin(angle - 0.4));
+    ctx.lineTo(x2 - size * Math.cos(angle + 0.4), y2 - size * Math.sin(angle + 0.4));
+    ctx.closePath();
+    ctx.fillStyle = color || '#94a3b8';
+    ctx.fill();
+  }
+
+  function dashedArrow(x1, y1, x2, y2, color) {
+    ctx.beginPath(); ctx.setLineDash([5, 4]);
+    ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+    ctx.strokeStyle = color || '#94a3b8'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.setLineDash([]);
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 7 * Math.cos(angle - 0.4), y2 - 7 * Math.sin(angle - 0.4));
+    ctx.lineTo(x2 - 7 * Math.cos(angle + 0.4), y2 - 7 * Math.sin(angle + 0.4));
+    ctx.closePath(); ctx.fillStyle = color || '#94a3b8'; ctx.fill();
+  }
+
+  // ── LAYER 0: Client ──
+  const bw = 160, bh = 48;
+  roundRect(cx - bw/2, 20, bw, bh, 8, '#dbeafe', '#0284c7', 2);
+  label('HTTP Client / Browser', cx, 20 + bh/2, 13, '#1e40af', '700');
+
+  // arrow down
+  arrow(cx, 20 + bh, cx, 96, '#0284c7');
+
+  // ── LAYER 1: app.js entry ──
+  const aw = 280, ah = 58;
+  roundRect(cx - aw/2, 96, aw, ah, 10, '#0284c7', '#0369a1', 2);
+  label('app.js  ·  Entry Point', cx, 96 + 20, 14, '#ffffff', '700');
+  sublabel('createApplication() → EventEmitter + proto merge', cx, 96 + 38, '#bfdbfe');
+
+  arrow(cx, 96 + ah, cx, 192, '#7c3aed');
+
+  // ── LAYER 2: Router ──
+  const rw = 260, rh = 64;
+  roundRect(cx - rw/2, 192, rw, rh, 10, '#7c3aed', '#6d28d9', 2);
+  label('Router Engine', cx, 192 + 20, 14, '#ffffff', '700');
+  sublabel('router/index.js  ·  Layer matching + dispatch', cx, 192 + 40, '#ddd6fe');
+
+  // split arrow to 3 branches
+  arrow(cx, 192 + rh, cx, 294, '#94a3b8'); // center
+  // left branch
+  ctx.beginPath(); ctx.moveTo(cx, 294); ctx.lineTo(cx - 190, 294); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.stroke();
+  arrow(cx - 190, 294, cx - 190, 320, '#059669');
+  // right branch
+  ctx.beginPath(); ctx.moveTo(cx, 294); ctx.lineTo(cx + 190, 294); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.stroke();
+  arrow(cx + 190, 294, cx + 190, 320, '#d97706');
+
+  // ── LAYER 3: Three columns ──
+  const cw = 140, ch = 68;
+  // Left: Middleware
+  roundRect(cx - 190 - cw/2, 320, cw, ch, 8, '#ecfdf5', '#059669', 2);
+  label('Middleware', cx - 190, 320 + 22, 13, '#065f46', '700');
+  sublabel('json · urlencoded', cx - 190, 320 + 38, '#6ee7b7');
+  sublabel('static · cors · auth', cx - 190, 320 + 52, '#6ee7b7');
+
+  // Center: Route()
+  roundRect(cx - cw/2, 320, cw, ch, 8, '#f5f3ff', '#7c3aed', 2);
+  label('Route()', cx, 320 + 22, 13, '#4c1d95', '700');
+  sublabel('GET · POST · PUT', cx, 320 + 38, '#c4b5fd');
+  sublabel('DELETE · PATCH', cx, 320 + 52, '#c4b5fd');
+
+  // Right: Static
+  roundRect(cx + 190 - cw/2, 320, cw, ch, 8, '#fffbeb', '#d97706', 2);
+  label('Handler Closures', cx + 190, 320 + 22, 13, '#92400e', '700');
+  sublabel('req → res → next', cx + 190, 320 + 38, '#fcd34d');
+  sublabel('business logic', cx + 190, 320 + 52, '#fcd34d');
+
+  // arrows down from all 3
+  arrow(cx - 190, 320 + ch, cx - 190, 424, '#059669');
+  arrow(cx, 320 + ch, cx, 424, '#7c3aed');
+  arrow(cx + 190, 320 + ch, cx + 190, 424, '#d97706');
+
+  // ── LAYER 4: Bottom shared services ──
+  // merge lines
+  ctx.beginPath(); ctx.moveTo(cx - 190, 424); ctx.lineTo(cx, 424); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + 190, 424); ctx.lineTo(cx, 424); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.stroke();
+  arrow(cx, 424, cx, 440, '#64748b');
+
+  const sw = 340, sh = 50;
+  roundRect(cx - sw/2, 440, sw, sh, 8, '#f1f5f9', '#64748b', 1.5);
+  label('Shared Services  ·  utils / config / models', cx, 440 + 25, 13, '#334155', '600');
+
+  // side note boxes
+  const nw = 112, nh = 46;
+  // left note
+  roundRect(14, 200, nw, nh, 6, '#fff7ed', '#f59e0b', 1.5);
+  ctx.font = '600 10px JetBrains Mono, monospace';
+  ctx.fillStyle = '#92400e'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('⚠ Circular Dep', 22, 200 + 14);
+  ctx.fillStyle = '#b45309';
+  ctx.font = '400 9.5px JetBrains Mono, monospace';
+  ctx.fillText('auth.svc ↔ user.model', 22, 200 + 30);
+  dashedArrow(14 + nw, 200 + nh/2, cx - rw/2, 192 + rh/2, '#f59e0b');
+
+  // right note
+  roundRect(W - nw - 14, 310, nw, nh, 6, '#fef2f2', '#e11d48', 1.5);
+  ctx.font = '600 10px JetBrains Mono, monospace';
+  ctx.fillStyle = '#9f1239'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('⚡ High Coupling', W - nw - 8, 310 + 14);
+  ctx.fillStyle = '#be123c';
+  ctx.font = '400 9.5px JetBrains Mono, monospace';
+  ctx.fillText('controllers: 23 deps', W - nw - 8, 310 + 30);
+  dashedArrow(W - nw - 14, 310 + nh/2, cx + rw/2, 192 + rh/2, '#e11d48');
+
+  // pattern label top-right
+  ctx.font = '700 11px JetBrains Mono, monospace';
+  ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+  ctx.fillText('PATTERN: Middleware Pipeline + Composable Router', W - 16, 8);
+}
+
+function downloadArchPng() {
+  drawArchDiagram();
+  const canvas = document.getElementById('archCanvas');
+  const link = document.createElement('a');
+  link.download = 'architecture-diagram.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+
+function switchDoc(id, el) {
+  document.querySelectorAll('.doc-content').forEach(d => d.classList.remove('active'));
+  document.querySelectorAll('.doc-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('doc-' + id).classList.add('active');
+  el.classList.add('active');
+  if (id === 'arch') setTimeout(drawArchDiagram, 60);
+}
+
+function copyDoc() { alert('Markdown exported to clipboard!'); }
+
+// ─── Init ───
+setTimeout(() => {
+  document.getElementById('loadingOverlay').classList.add('hidden');
+}, 2200);
+
+// Enter key for chat
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('page-ai').classList.contains('active')) {
+    if (document.activeElement === document.getElementById('chatInput')) sendChat();
+  }
+});
+</script>
+</body>
+</html>

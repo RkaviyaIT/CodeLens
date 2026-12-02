@@ -1,0 +1,8 @@
+{
+  "name": "legacy-orders-js",
+  "version": "1.4.2",
+  "main": "src/server.js",
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
